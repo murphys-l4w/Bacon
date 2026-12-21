@@ -66,13 +66,13 @@ class BloomView @JvmOverloads constructor(
     private var onFadeEnd: (() -> Unit)? = null
 
     // Timeline (already multiplied by speed + system animator scale).
-    private var liftMs = 125f
-    private var delayMs = 60f
-    private var bloomMs = 360f
-    private var holdFadeMs = 200f
-    private var triggerAtMs = 340f
-    private var totalExpandMs = 545f
-    private var triggerFraction = 0.58f
+    private var liftMs = 90f
+    private var delayMs = 20f
+    private var bloomMs = 260f
+    private var holdFadeMs = 140f
+    private var triggerAtMs = 245f
+    private var totalExpandMs = 370f
+    private var triggerFraction = 0.52f
     private var particleCount = 10
     private var animatorScale = 1f
 
@@ -148,18 +148,18 @@ class BloomView @JvmOverloads constructor(
         this.animatorScale = animatorScale.coerceAtLeast(0.05f)
         val scale = speedFactor * this.animatorScale
 
-        var baseLift = 125f
-        var baseDelay = 60f
-        var baseBloom = 360f
-        var baseFade = 200f
+        var baseLift = 90f
+        var baseDelay = 20f
+        var baseBloom = 260f
+        var baseFade = 140f
         var particles = 10
-        var trig = 0.58f
+        var trig = 0.52f
         when (style) {
             Prefs.LAUNCH_QUICK -> {
-                baseLift = 70f; baseDelay = 18f; baseBloom = 215f; baseFade = 120f; particles = 0; trig = 0.55f
+                baseLift = 55f; baseDelay = 8f; baseBloom = 170f; baseFade = 90f; particles = 0; trig = 0.50f
             }
             Prefs.LAUNCH_CINEMATIC -> {
-                baseLift = 135f; baseDelay = 65f; baseBloom = 420f; baseFade = 250f; particles = 12; trig = 0.58f
+                baseLift = 100f; baseDelay = 25f; baseBloom = 330f; baseFade = 170f; particles = 12; trig = 0.52f
             }
         }
         liftMs = baseLift * scale

@@ -79,12 +79,14 @@ The same view class runs both inside the Home window (**One UI Bloom**) and insi
 
 | Phase | Time | What happens |
 | --- | --- | --- |
-| Lift | 0–125 ms | The app's icon springs up and grows over a dimmed Home; a soft halo appears behind it. |
-| Delay | 60 ms | A beat so the lift is readable before the sheet appears. |
-| Bloom | 360 ms | A colour-matched sheet grows from the icon's exact rectangle, its squircle corners relaxing as it approaches full screen, with a diagonal light sheen and a living squircle edge. |
-| Trigger | at 340 ms (≈ 58 % of the expansion) | The real app is started with `LauncherApps.startMainActivity(component, user, screenRect, ActivityOptions.makeScaleUpAnimation(root, iconRect).toBundle())`, so the app window scales up from the same icon bounds while the sheet is already mostly full screen. |
-| Hold | until Home pauses | The opaque sheet stays behind the starting app, hiding the gap between "Bacon visible" and "app first frame". On `onResume` the sheet fades out (200 ms). A 900 ms safety net fades it for targets that never pause Home (e.g. translucent activities). |
+| Lift | 0–90 ms | The app's icon springs up and grows over a dimmed Home; a soft halo appears behind it. |
+| Delay | 20 ms | A beat so the lift is readable before the sheet appears. |
+| Bloom | 260 ms | A colour-matched sheet grows from the icon's exact rectangle, its squircle corners relaxing as it approaches full screen, with a diagonal light sheen and a living squircle edge. |
+| Trigger | at 245 ms (≈ 52 % of the expansion) | The real app is started with `LauncherApps.startMainActivity(component, user, screenRect, opts)` where `opts` carries a fast centred zoom-fade (`app_open_enter`) for the incoming window and a quick dissolve (`app_open_exit`) for the launcher. These plain window animations replace the legacy `makeScaleUpAnimation`, which stretched the window out of the icon's corner and could read as the app sliding in from a side. |
+| Hold | until Home pauses | The opaque sheet stays behind the starting app, hiding the gap between "Bacon visible" and "app first frame". On `onResume` the sheet dissolves in 120 ms. A 900 ms safety net fades it for targets that never pause Home (e.g. translucent activities). |
 | Sheen & sparkles | during bloom | One linear-gradient band sweeps across; 10 deterministic specks drift out (disabled in Quick fade). |
+
+The whole bloom is 370 ms at the Smooth 1.0× preset (about 274 ms at the default Snappy preset); Quick fade is ~230 ms and Cinematic ~455 ms before the speed factor.
 
 - **One UI Bloom** (default) draws the sheet inside the Home window. It needs no permissions.
 - **Cinematic overlay** creates a fresh `BloomView` in a `TYPE_APPLICATION_OVERLAY` window (`FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE | FLAG_LAYOUT_IN_SCREEN | FLAG_LAYOUT_NO_LIMITS | FLAG_HARDWARE_ACCELERATED`, translucent, cutout short-edges, `fitInsetsTypes = 0`). Because it is a separate window above the app, the sheet is still there while the target app's own splash screen starts. Once the bloom is fully expanded **and** Home has paused, the overlay fades out over 240 ms and is removed. If the permission is missing or `addView` throws, it falls back to One UI Bloom silently.

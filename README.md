@@ -14,7 +14,7 @@ Bacon is an original Kotlin app — no Compose, no AppCompat/Material, no networ
 
 ## Why it feels fast
 
-- **One UI Bloom** — tapping an icon lifts it, a gradient sheet grows out of the icon's exact bounds into a full-screen splash of the app's own accent colour, a sheen and a few specks drift across it, and then the real app is handed the stage with `LauncherApps.startMainActivity` + `ActivityOptions.makeScaleUpAnimation` from the icon bounds. The sheet is held until Home pauses, so there is no white flash between launcher and app.
+- **One UI Bloom** — tapping an icon lifts it, a gradient sheet grows out of the icon's exact bounds into a full-screen splash of the app's own accent colour, a sheen and a few specks drift across it, and then the real app is handed the stage with `LauncherApps.startMainActivity` plus fast centred zoom-fade window animations (no horizontal travel, so the app never appears to slide in from a side). The sheet is held until Home pauses, so there is no white flash between launcher and app, and it dissolves in 120 ms when you come back Home.
 - **Cinematic overlay** — the same animation drawn in a non-touchable `TYPE_APPLICATION_OVERLAY` window so it can sit above the opening app's splash screen and fade away once the app is on screen. Optional; needs the "Appear on top" permission and falls back to One UI Bloom without it.
 - **Quick fade** — a shorter, understated lift-and-fade for maximum speed.
 - **Reduced motion respected** — if Android's animator or transition scale is `0` ("Remove animations"), Bacon skips the animation and launches instantly.
@@ -64,9 +64,9 @@ Read the full story, including what we learned from Void Launcher, in [docs/RESE
 
 ## Install on your Galaxy A54 5G
 
-The built, signed APK is at [`dist/Bacon-1.0.0-release.apk`](dist/Bacon-1.0.0-release.apk) (1.17 MB).
+The built, signed APK is at [`dist/Bacon-1.0.1-release.apk`](dist/Bacon-1.0.1-release.apk) (1.17 MB).
 
-1. Copy `Bacon-1.0.0-release.apk` to the phone (USB, Quick Share, Drive, etc.).
+1. Copy `Bacon-1.0.1-release.apk` to the phone (USB, Quick Share, Drive, etc.).
 2. Open it in **My Files** and allow "Install unknown apps" for My Files if One UI asks. Play Protect may show a warning because this is a self-signed build installed outside the Play Store; choose **Install anyway**.
 3. Open **Bacon** from the app list. On the welcome sheet tap **Set Bacon as Home**, pick **Bacon**, then **Set as default**.
    - If you tapped **Not now**: **Settings → Apps → Choose default apps → Home app → Bacon**.
@@ -77,7 +77,7 @@ The built, signed APK is at [`dist/Bacon-1.0.0-release.apk`](dist/Bacon-1.0.0-re
 
 ### What differs from One UI Home
 
-Bacon is a normal third-party launcher. It cannot take over Samsung's privileged system transitions, recents animation, or the opening animation of the target app's own splash screen — those belong to One UI Home/system. Bacon's bloom runs in its own window (or in an optional overlay window above the app) and hands over to the app with the standard Android scale-up animation. The result is a continuous-looking launch, but it is not a byte-for-byte copy of One UI Home's motion.
+Bacon is a normal third-party launcher. It cannot take over Samsung's privileged system transitions, recents animation, or the opening animation of the target app's own splash screen — those belong to One UI Home/system. Bacon's bloom runs in its own window (or in an optional overlay window above the app) and hands over to the app with standard Android window animations. The result is a continuous-looking launch, but it is not a byte-for-byte copy of One UI Home's motion.
 
 ## Permission & privacy notes
 
@@ -167,7 +167,7 @@ app/src/main/java/com/bacon/launcher/
 docs/
 ├── RESEARCH.md              Void Launcher research, platform limits, performance notes
 └── screenshots/             Screenshots used in this README
-dist/Bacon-1.0.0-release.apk Signed, minified release APK
+dist/Bacon-1.0.1-release.apk Signed, minified release APK
 tools/                       Wallpaper generator + icon SVG
 keystore/, keystore.properties   Local signing key + passwords (git-ignored, not in the repo)
 ```
@@ -181,7 +181,7 @@ Verified end-to-end on the emulator (debug build, and the release APK installed 
 - First-run onboarding: shown when Bacon is not the default Home; **Set Bacon as Home** opens the system role picker, grants the role and shows the confirmation toast; **Not now** dismisses it without changing the role.
 - Home on light (Mint Breeze) and dark (Ocean Bloom) wallpapers, with status-bar icon tinting and wallpaper-aware text colour.
 - Drawer open/close, filtering (`chr` → Chrome), empty state and web search (`ACTION_WEB_SEARCH`) with the drawer closing behind the search app.
-- One UI Bloom from Home and from the drawer (icon lift → gradient sheet → scale-up hand-off).
+- One UI Bloom from Home and from the drawer (icon lift → gradient sheet → fast zoom-fade hand-off).
 - Cinematic overlay with `SYSTEM_ALERT_WINDOW` granted (`appops set com.bacon.launcher SYSTEM_ALERT_WINDOW allow`), fading above Chrome's splash; falls back to One UI Bloom when not granted.
 - Quick fade launch.
 - Reduced motion: with global `animator_duration_scale 0` and `transition_animation_scale 0`, the Settings footnote switches to the "launches instantly" message and taps launch the app directly with no bloom window.

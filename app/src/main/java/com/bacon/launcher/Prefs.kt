@@ -11,7 +11,7 @@ class Prefs(context: Context) {
         set(value) = sp.edit().putInt(K_LAUNCH_STYLE, value).apply()
 
     var speed: Int
-        get() = sp.getInt(K_SPEED, SPEED_SMOOTH)
+        get() = sp.getInt(K_SPEED, SPEED_SNAPPY)
         set(value) = sp.edit().putInt(K_SPEED, value).apply()
 
     var haptics: Boolean

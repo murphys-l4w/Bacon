@@ -33,6 +33,11 @@ object IconArt {
     const val SHADOW_PX = 220
     const val ICON_IN_SHADOW_FRACTION = ICON_PX.toFloat() / SHADOW_PX.toFloat()
 
+    /** Downward offset of the baked drop shadow, in [SHADOW_PX] bitmap pixels. */
+    private const val SHADOW_DROP_PX = 5f
+    private const val SHADOW_BLUR_PX = 9f
+    private const val SHADOW_COLOR = 0x470B1220
+
     private fun buildSquirclePath(size: Float, n: Float = 4.6f, out: Path = Path()): Path {
         out.rewind()
         val a = size / 2f
@@ -88,15 +93,17 @@ object IconArt {
     fun withShadow(icon: Bitmap): Bitmap {
         val out = Bitmap.createBitmap(SHADOW_PX, SHADOW_PX, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        // Soft drop shadow, drawn first. Software canvas supports BlurMaskFilter.
+        // Soft drop shadow shaped like the icon's own silhouette. Using the squircle path
+        // instead made the shadow poke out around icons whose plate is round, which reads
+        // as a misaligned shadow. extractAlpha + BlurMaskFilter is the allocation-light
+        // software-canvas way to blur the real alpha channel.
+        val alpha = icon.extractAlpha()
         val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x5C0B1220
-            maskFilter = BlurMaskFilter(11f, BlurMaskFilter.Blur.NORMAL)
+            color = SHADOW_COLOR
+            maskFilter = BlurMaskFilter(SHADOW_BLUR_PX, BlurMaskFilter.Blur.NORMAL)
         }
-        canvas.save()
-        canvas.translate(PAD_PX.toFloat(), PAD_PX + 7f)
-        canvas.drawPath(squirclePath(ICON_PX.toFloat()), shadow)
-        canvas.restore()
+        canvas.drawBitmap(alpha, PAD_PX.toFloat(), PAD_PX + SHADOW_DROP_PX, shadow)
+        alpha.recycle()
         canvas.drawBitmap(icon, PAD_PX.toFloat(), PAD_PX.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG))
         return out
     }

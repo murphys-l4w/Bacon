@@ -22,7 +22,6 @@ import com.bacon.launcher.model.AppEntry
 import com.bacon.launcher.model.IconCache
 import com.bacon.launcher.ui.BloomView
 import com.bacon.launcher.ui.Motion
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
@@ -66,12 +65,13 @@ class LaunchController(
             val view = overlayView
             if (view != null && view.isActive) {
                 val gen = generation
-                view.fadeOut(160f) {
+                view.fadeOut(120f) {
                     if (gen == generation) removeOverlay()
                 }
             }
         } else if (bloom.isActive && bloom.isExpanded) {
-            bloom.fadeOut(200f)
+            // Fast, smooth dissolve when the user comes back Home.
+            bloom.fadeOut(120f)
         }
     }
 
@@ -117,7 +117,7 @@ class LaunchController(
 
         if (scales.reduced) {
             onBeforeStart?.invoke()
-            startApp(entry, rootRect, screenRect, withScaleUp = false)
+            startApp(entry, screenRect, withHint = false)
             return
         }
 
@@ -150,7 +150,7 @@ class LaunchController(
                 val action = beforeStart
                 beforeStart = null
                 action?.invoke()
-                val started = startApp(entry, rootRect, screenRect, withScaleUp = true)
+                val started = startApp(entry, screenRect, withHint = true)
                 if (!started) {
                     cancelInternal()
                     return
@@ -159,7 +159,7 @@ class LaunchController(
                 // fade the still-visible sheet once the new window has had time to settle.
                 handler.postDelayed({
                     if (gen == generation && !usingOverlay && bloom.isActive && !hostPaused) {
-                        bloom.fadeOut(180f)
+                        bloom.fadeOut(120f)
                     }
                 }, 900L)
             }
@@ -222,7 +222,7 @@ class LaunchController(
                 val action = beforeStart
                 beforeStart = null
                 action?.invoke()
-                val started = startApp(entry, rootRect, screenRect, withScaleUp = true)
+                val started = startApp(entry, screenRect, withHint = true)
                 if (!started) cancelInternal()
             }
 
@@ -243,7 +243,7 @@ class LaunchController(
         handler.postDelayed({
             if (gen != generation || !usingOverlay) return@postDelayed
             val view = overlayView ?: return@postDelayed
-            view.fadeOut(240f) {
+            view.fadeOut(160f) {
                 if (gen == generation) removeOverlay()
             }
         }, delayMs)
@@ -304,16 +304,18 @@ class LaunchController(
      * Starts the target activity. Returns false only when both LauncherApps and the
      * Intent fallback refused to launch it.
      */
-    private fun startApp(entry: AppEntry, rootRect: RectF?, screenRect: Rect, withScaleUp: Boolean): Boolean {
+    private fun startApp(entry: AppEntry, screenRect: Rect, withHint: Boolean): Boolean {
         val component = ComponentName(entry.packageName, entry.activityName)
-        val options: Bundle? = if (withScaleUp && rootRect != null) {
+        // Explicit fast zoom-fade window animations instead of the legacy scale-up. The
+        // scale-up stretched the window from the icon's corner (and OEMs often replace it
+        // with a horizontal slide), which read as "the app comes in from the side". These
+        // animations have no horizontal travel and are honoured as plain window animations.
+        val options: Bundle? = if (withHint) {
             try {
-                ActivityOptions.makeScaleUpAnimation(
-                    root,
-                    rootRect.left.roundToInt(),
-                    rootRect.top.roundToInt(),
-                    max(1, rootRect.width().roundToInt()),
-                    max(1, rootRect.height().roundToInt()),
+                ActivityOptions.makeCustomAnimation(
+                    activity,
+                    R.anim.app_open_enter,
+                    R.anim.app_open_exit,
                 ).toBundle()
             } catch (_: Throwable) {
                 null
