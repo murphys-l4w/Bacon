@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bacon</string>
+    <string name="settings_title">Launcher settings</string>
+
+    <string name="search_hint">Search phone or web</string>
+    <string name="drawer_search_hint">Search apps</string>
+    <string name="all_apps">All apps</string>
+    <string name="apps_count">%1$d apps</string>
+    <string name="no_apps_title">No apps found</string>
+    <string name="no_apps_body">Press the search key on your keyboard to search the web.</string>
+    <string name="apps_loading">Loading apps…</string>
+
+    <string name="menu_app_info">App info</string>
+    <string name="menu_remove_home">Remove from Home</string>
+    <string name="menu_remove_dock">Remove from dock</string>
+    <string name="menu_add_home">Add to Home</string>
+    <string name="menu_home_title">Home screen</string>
+    <string name="menu_wallpaper">Wallpaper &amp; style</string>
+    <string name="menu_settings">Launcher settings</string>
+    <string name="menu_reset_home">Reset Home layout</string>
+
+    <string name="onboarding_title">A calmer, smoother home</string>
+    <string name="onboarding_body">One UI-inspired shapes, spring-driven motion and a launch animation that blooms straight out of the icon.</string>
+    <string name="onboarding_point_1">Fluid pages and a frosted app drawer</string>
+    <string name="onboarding_point_2">Tuned for 120 Hz, light on memory</string>
+    <string name="onboarding_point_3">No accounts, no ads, no analytics</string>
+    <string name="onboarding_primary">Set Bacon as Home</string>
+    <string name="onboarding_later">Not now</string>
+    <string name="onboarding_default_done">Bacon is your Home app</string>
+
+    <string name="settings_default_title">Default Home app</string>
+    <string name="settings_default_body_on">Bacon is your default Home app.</string>
+    <string name="settings_default_body_off">Bacon is not your default Home app yet. Set it to get the full launch and Home-button experience.</string>
+    <string name="settings_set_default">Set as default Home</string>
+
+    <string name="settings_motion">Motion</string>
+    <string name="settings_launch_style">Opening app animation</string>
+    <string name="settings_launch_bloom">One UI Bloom</string>
+    <string name="settings_launch_bloom_desc">The icon lifts, blooms and morphs into a full-screen splash of its own colour, then hands over to the app.</string>
+    <string name="settings_launch_cinematic">Cinematic overlay</string>
+    <string name="settings_launch_cinematic_desc">The same bloom drawn above other apps for a seamless hand-off. Needs “Appear on top” permission; falls back to One UI Bloom without it.</string>
+    <string name="settings_launch_zoom">Quick fade</string>
+    <string name="settings_launch_zoom_desc">A quick, understated lift and fade for maximum speed.</string>
+    <string name="settings_launch_overlay_grant">Allow “Appear on top”</string>
+    <string name="settings_launch_overlay_granted">“Appear on top” is allowed</string>
+    <string name="settings_speed">Animation speed</string>
+    <string name="settings_speed_snappy">Snappy</string>
+    <string name="settings_speed_smooth">Smooth</string>
+    <string name="settings_speed_gentle">Gentle</string>
+    <string name="settings_haptics">Haptic feedback</string>
+    <string name="settings_haptics_desc">Subtle ticks on taps, page snaps and scrolling.</string>
+    <string name="settings_hud">Performance HUD</string>
+    <string name="settings_hud_desc">Shows live frame rate and frame drops on the Home screen.</string>
+    <string name="settings_system_scale">System animation scale is always respected.</string>
+    <string name="settings_system_scale_off">Reduced motion is on in system settings, so Bacon launches apps instantly with no animation.</string>
+    <string name="settings_haptics_title">Feedback</string>
+    <string name="settings_speed_title">Animation speed</string>
+    <string name="settings_launch_style_short_bloom">One UI Bloom</string>
+    <string name="settings_launch_style_short_cinematic">Cinematic</string>
+    <string name="settings_launch_style_short_quick">Quick fade</string>
+    <string name="settings_overlay_summary">Draws the bloom above the opening app for a seamless hand-off.</string>
+    <string name="settings_overlay_summary_granted">Allowed. Cinematic overlay will be used when you open apps.</string>
+    <string name="settings_wallpaper_gallery">Gallery</string>
+    <string name="settings_wallpaper_loading">Preparing wallpaper…</string>
+
+    <string name="settings_style">Style</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_labels">Show icon labels</string>
+    <string name="settings_labels_desc">App names under icons on Home and in the app drawer.</string>
+
+    <string name="settings_wallpaper">Wallpaper</string>
+    <string name="settings_wallpaper_desc">Bundled fluid wallpapers are static, so Bacon pre-blurs them once and the drawer opens at full frame rate.</string>
+    <string name="settings_wallpaper_pick">Choose from gallery</string>
+    <string name="settings_wallpaper_custom">Gallery photo</string>
+    <string name="settings_wallpaper_applied">Wallpaper updated</string>
+    <string name="settings_wallpaper_pick_failed">Could not load that image</string>
+
+    <string name="settings_home">Home layout</string>
+    <string name="settings_home_desc">Long-press an app on Home or in the drawer to pin or unpin it. Long-press empty space for quick options.</string>
+    <string name="settings_reset_home">Reset Home layout</string>
+    <string name="settings_reset_done">Home layout reset</string>
+
+    <string name="settings_about">About</string>
+    <string name="settings_about_body">Bacon Launcher %1$s\nA lightweight, One UI-inspired launcher built for smooth frames on Galaxy A54 5G and other mid-range phones.\n\nNo internet permission. No analytics. No ads. Your layout and wallpapers stay on this device.</string>
+
+    <string name="toast_role_unavailable">Open Settings › Apps › Choose default apps › Home app to select Bacon.</string>
+    <string name="toast_app_missing">That app is no longer installed.</string>
+    <string name="toast_overlay_needed">Allow “Appear on top” to use Cinematic overlay. Using One UI Bloom for now.</string>
+    <string name="toast_pinned_home">Added to Home</string>
+    <string name="toast_unpinned_home">Removed from Home</string>
+    <string name="toast_home_full">Home is full. Remove an app first.</string>
+    <string name="toast_no_dialer">No phone app found</string>
+    <string name="toast_no_browser">No browser found</string>
+    <string name="navigate_up">Back</string>
+    <string name="settings_section_motion">Motion</string>
+    <string name="settings_section_style">Style</string>
+    <string name="settings_section_wallpaper">Wallpaper</string>
+    <string name="settings_section_home">Home layout</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_launch_style_title">Opening app animation</string>
+    <string name="settings_card_feedback">Speed &amp; feedback</string>
+    <string name="settings_default_heading">Default Home app</string>
+</resources>
