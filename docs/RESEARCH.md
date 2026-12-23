@@ -83,7 +83,7 @@ The same view class runs both inside the Home window (**One UI Bloom**) and insi
 | Delay | 20 ms | A beat so the lift is readable before the sheet appears. |
 | Bloom | 260 ms | A colour-matched sheet grows from the icon's exact rectangle, its squircle corners relaxing as it approaches full screen, with a diagonal light sheen and a living squircle edge. |
 | Trigger | at 245 ms (≈ 52 % of the expansion) | The real app is started with `LauncherApps.startMainActivity(component, user, screenRect, opts)` where `opts` carries a fast centred zoom-fade (`app_open_enter`) for the incoming window and a quick dissolve (`app_open_exit`) for the launcher. These plain window animations replace the legacy `makeScaleUpAnimation`, which stretched the window out of the icon's corner and could read as the app sliding in from a side. |
-| Hold | until Home pauses | The opaque sheet stays behind the starting app, hiding the gap between "Bacon visible" and "app first frame". On `onResume` the sheet dissolves in 120 ms. A 900 ms safety net fades it for targets that never pause Home (e.g. translucent activities). |
+| Hold | 180 ms after trigger | The opaque sheet stays behind the starting app while it comes in, then dissolves in a 200 ms fade so the block never sits static and appears to slide away. If Home is pressed first, the sheet instead plays backwards into the icon (`closeOut`, 170 ms) and the pending launch is cancelled. A 900 ms safety net also fades it for targets that never pause Home (e.g. translucent activities). |
 | Sheen & sparkles | during bloom | One linear-gradient band sweeps across; 10 deterministic specks drift out (disabled in Quick fade). |
 
 The whole bloom is 370 ms at the Smooth 1.0× preset (about 274 ms at the default Snappy preset); Quick fade is ~230 ms and Cinematic ~455 ms before the speed factor.
@@ -112,6 +112,7 @@ The trade-off is explicit: Bacon does not have live refraction or animated glass
 - `Spring.kt` is a semi-implicit damped spring integrator. Page snapping (initial velocity taken from the gesture's `VelocityTracker`), the drawer sheet, icon press scale, toggles and the segmented-control thumb all run on it. The bloom launch itself uses a dedicated `Choreographer`-driven timeline with eased keyframes (`easeOutCubic` / `easeOutBack`).
 - Paging is a single float `pageOffsetPx` consumed by `HomeView` (grid offset, page indicator, wallpaper parallax via `onPageScrolled`). A swipe's predicted position (`offset + velocity × 0.17 s`) chooses the target page.
 - The drawer can be dragged from Home (swipe up anywhere; release threshold uses velocity and progress), dragged down to close when its list is at the top, and closes on Back.
+- Home icons can be rearranged by long-pressing and dragging: within a page and between the Home grid and the dock. Dropping onto an occupied slot swaps the two apps, and the result is persisted in `Prefs`.
 - Haptics (`CLOCK_TICK` / `VIRTUAL_KEY` / `LONG_PRESS`) are routed through `Motion.haptic()` and can be turned off.
 - The **Performance HUD** is optional and off by default. It uses its own `Choreographer` callback, counts frames in 500 ms windows, and counts a frame as janky when the interval from the previous frame exceeds 1.6× the display refresh interval. It stops completely when disabled or detached.
 
@@ -151,7 +152,7 @@ How to verify on your own A54:
 
 - **Look**: Bacon borrows One UI's visual language — big left-aligned clock, squircle icons, rounded grouped cards with 26 dp corners and a 10 dp gap, accent-coloured section titles, pill toggles and segmented controls, bottom-sheet onboarding, frosted drawer and dock. It is inspired-by, not a pixel copy of One UI Home.
 - **Motion**: One UI Home's app-opening motion, recents animation and "Home Up" tweaks are implemented privately by Samsung inside a privileged system launcher. A third-party launcher can only animate its own window, hint the system's scale-up transition, and optionally overlay a window with `SYSTEM_ALERT_WINDOW`. On some One UI versions the target app's splash screen icon/background will be visible under or after the overlay. That is the platform boundary, not a bug we can code around.
-- **Scale**: Bacon deliberately has no widgets, folders, drag-and-drop reordering, icon packs, news feed, or AI assistant. Its whole feature set is Home pages, dock, drawer, wallpapers, a small settings screen and the launch animation, so that it stays small and predictable on low-end hardware.
+- **Scale**: Bacon deliberately has no widgets, folders, icon packs, news feed, or AI assistant. Its whole feature set is Home pages with drag-and-drop arrangement, dock, drawer, wallpapers, a small settings screen and the launch animation, so that it stays small and predictable on low-end hardware.
 
 ---
 

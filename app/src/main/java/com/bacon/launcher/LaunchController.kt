@@ -69,9 +69,10 @@ class LaunchController(
                     if (gen == generation) removeOverlay()
                 }
             }
-        } else if (bloom.isActive && bloom.isExpanded) {
-            // Fast, smooth dissolve when the user comes back Home.
-            bloom.fadeOut(120f)
+        } else if (bloom.isActive) {
+            // Home was pressed while the opening animation was still running: play the
+            // closing animation (reverse bloom) instead of letting it finish behind the app.
+            if (bloom.isExpanded) bloom.fadeOut(120f) else bloom.closeOut(170f)
         }
     }
 
@@ -155,13 +156,14 @@ class LaunchController(
                     cancelInternal()
                     return
                 }
-                // Safety net for targets that never pause Home (e.g. a translucent activity):
-                // fade the still-visible sheet once the new window has had time to settle.
+                // Once the app is on its way, let the sheet fade out quickly instead of
+                // sitting static while the app window comes in over it (which reads as the
+                // block sliding sideways). If Home is pressed meanwhile, closeOut wins.
                 handler.postDelayed({
-                    if (gen == generation && !usingOverlay && bloom.isActive && !hostPaused) {
-                        bloom.fadeOut(120f)
+                    if (gen == generation && !usingOverlay && bloom.isActive) {
+                        bloom.fadeOut(200f)
                     }
-                }, 900L)
+                }, 180L)
             }
 
             override fun onBloomExpanded() = Unit

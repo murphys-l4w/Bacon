@@ -14,7 +14,7 @@ Bacon is an original Kotlin app — no Compose, no AppCompat/Material, no networ
 
 ## Why it feels fast
 
-- **One UI Bloom** — tapping an icon lifts it, a gradient sheet grows out of the icon's exact bounds into a full-screen splash of the app's own accent colour, a sheen and a few specks drift across it, and then the real app is handed the stage with `LauncherApps.startMainActivity` plus fast centred zoom-fade window animations (no horizontal travel, so the app never appears to slide in from a side). The sheet is held until Home pauses, so there is no white flash between launcher and app, and it dissolves in 120 ms when you come back Home.
+- **One UI Bloom** — tapping an icon lifts it, a gradient sheet grows out of the icon's exact bounds into a full-screen splash of the app's own accent colour, a sheen and a few specks drift across it, and then the real app is handed the stage with `LauncherApps.startMainActivity` plus fast centred zoom-fade window animations (no horizontal travel, so the app never appears to slide in from a side). The sheet is held until the app takes over (then dissolves in a quick fade), and if you press Home before the opening animation ends it plays backwards into the icon instead of finishing behind the app.
 - **Cinematic overlay** — the same animation drawn in a non-touchable `TYPE_APPLICATION_OVERLAY` window so it can sit above the opening app's splash screen and fade away once the app is on screen. Optional; needs the "Appear on top" permission and falls back to One UI Bloom without it.
 - **Quick fade** — a shorter, understated lift-and-fade for maximum speed.
 - **Reduced motion respected** — if Android's animator or transition scale is `0` ("Remove animations"), Bacon skips the animation and launches instantly.
@@ -51,6 +51,7 @@ Read the full story, including what we learned from Void Launcher, in [docs/RESE
 - **App drawer**: swipe up from anywhere on Home; frosted glass sheet over a pre-blurred copy of your wallpaper, 4-column grid of all apps, search field with instant filtering (and web search when no app matches), long-press for App info / pin / unpin.
 - **Default layout**: dock (Phone, Messages, Browser, Camera, Gallery) and one Home page filled with Samsung apps first (when present), then Google apps, then the rest alphabetically. Bacon never pins itself.
 - **Pin / unpin**: long-press any app in the drawer to add it to Home; long-press a Home or dock icon to remove it or open App info; long-press empty Home space for Wallpaper & style, Launcher settings, or Reset Home layout.
+- **Arrange by dragging**: long-press a Home or dock icon and drag it to reorder it on its page, move it between the Home grid and the dock, or swap it with another app. Releasing without moving opens the same long-press menu as before.
 - **Wallpapers**: five bundled static WebP fluid wallpapers (Mint Breeze, Sakura Mist, Ocean Bloom, Ember Dusk, Graphite Flow) plus a Gallery tile that copies a picture you choose into the app's private storage.
 - **Settings** (One UI grouped cards, programmatic views):
   - **Default Home app** status and shortcut to the system role prompt.
@@ -64,9 +65,9 @@ Read the full story, including what we learned from Void Launcher, in [docs/RESE
 
 ## Install on your Galaxy A54 5G
 
-The built, signed APK is at [`dist/Bacon-1.0.1-release.apk`](dist/Bacon-1.0.1-release.apk) (1.17 MB).
+The built, signed APK is at [`dist/Bacon-1.0.2-release.apk`](dist/Bacon-1.0.2-release.apk) (1.17 MB).
 
-1. Copy `Bacon-1.0.1-release.apk` to the phone (USB, Quick Share, Drive, etc.).
+1. Copy `Bacon-1.0.2-release.apk` to the phone (USB, Quick Share, Drive, etc.).
 2. Open it in **My Files** and allow "Install unknown apps" for My Files if One UI asks. Play Protect may show a warning because this is a self-signed build installed outside the Play Store; choose **Install anyway**.
 3. Open **Bacon** from the app list. On the welcome sheet tap **Set Bacon as Home**, pick **Bacon**, then **Set as default**.
    - If you tapped **Not now**: **Settings → Apps → Choose default apps → Home app → Bacon**.
@@ -99,6 +100,7 @@ Bacon is a normal third-party launcher. It cannot take over Samsung's privileged
 | Swipe down in the drawer (at the top) or press Back | Close the drawer |
 | Tap the search field in the drawer | Filter apps as you type; press the keyboard's search key when no app matches to web-search the query |
 | Long-press a Home/dock icon | App info · Remove from Home · Remove from dock |
+| Long-press then drag a Home/dock icon | Reorder it, move it between Home and the dock, or swap two apps |
 | Long-press empty Home space | Wallpaper & style · Launcher settings · Reset Home layout |
 | Long-press an app in the drawer | App info · Add to Home / Remove from Home |
 | Back | Dismisses onboarding, then the drawer; when Bacon is not the default Home it closes Bacon, and on Home as the default Home it does nothing |
@@ -167,7 +169,7 @@ app/src/main/java/com/bacon/launcher/
 docs/
 ├── RESEARCH.md              Void Launcher research, platform limits, performance notes
 └── screenshots/             Screenshots used in this README
-dist/Bacon-1.0.1-release.apk Signed, minified release APK
+dist/Bacon-1.0.2-release.apk Signed, minified release APK
 tools/                       Wallpaper generator + icon SVG
 keystore/, keystore.properties   Local signing key + passwords (git-ignored, not in the repo)
 ```
@@ -186,12 +188,12 @@ Verified end-to-end on the emulator (debug build, and the release APK installed 
 - Quick fade launch.
 - Reduced motion: with global `animator_duration_scale 0` and `transition_animation_scale 0`, the Settings footnote switches to the "launches instantly" message and taps launch the app directly with no bloom window.
 - Settings: overlay permission row opens the system screen and updates to "“Appear on top” is allowed" on return; Performance HUD toggle shows a live `60 fps · 0 jank` pill on Home; labels toggle hides/shows icon labels; theme switch preserves scroll; Reset Home layout restores the default 15-app Home and default 5-icon dock; Gallery wallpaper picker (`ACTION_OPEN_DOCUMENT`) copies an image and applies it with white text.
-- Long-press menus on Home icons, the dock, drawer apps and empty Home space; pin/unpin with toasts.
+- Long-press menus on Home icons, the dock, drawer apps and empty Home space; pin/unpin with toasts; drag-and-drop reordering on Home and in the dock (verified with `input draganddrop`).
 - Two-page Home with page indicator and parallax (tested with a hand-edited layout).
 
 Known limitations:
 
-- Fixed 4×4 grid, max 2 Home pages (32 pinned apps), portrait only; no widgets, folders, icon packs, or drag-and-drop reordering (pin/unpin via long-press menus and Reset Home layout).
+- Fixed 4×4 grid, max 2 Home pages (32 pinned apps), portrait only; no widgets, folders or icon packs. Icons can be reordered by dragging, and apps pinned/unpinned from the drawer.
 - There is no weather, calendar widget, or lock-screen replacement.
 - App search matches labels only (case-insensitive substring), not fuzzy matching or pinyin.
 - The launcher's own window cannot control the target app's SplashScreen or Samsung's system transitions; see [docs/RESEARCH.md](docs/RESEARCH.md).

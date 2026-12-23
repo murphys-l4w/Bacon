@@ -274,6 +274,10 @@ class HomeActivity : Activity() {
                 showHomeEmptyMenu(x, y)
             }
 
+            override fun onReorder(entry: AppEntry, fromDock: Boolean, toDock: Boolean, toIndex: Int) {
+                reorder(entry, fromDock, toDock, toIndex)
+            }
+
             override fun onDrawerDrag(progress: Float) {
                 drawer.dragTo(progress)
             }
@@ -546,6 +550,44 @@ class HomeActivity : Activity() {
         prefs.setLayout(dockKeys, homeKeys)
         refreshHomeData()
         Toast.makeText(this, R.string.toast_unpinned_home, Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Drag-and-drop result from Home: move or swap [entry] into the dock / Home slot.
+     * Keeps both lists capped, deduplicated and persisted.
+     */
+    private fun reorder(entry: AppEntry, fromDock: Boolean, toDock: Boolean, toIndex: Int) {
+        var dock = dockKeys.toMutableList()
+        var home = homeKeys.toMutableList()
+        val src = if (fromDock) dock else home
+        val from = src.indexOf(entry.key)
+        if (from < 0) return
+        src.removeAt(from)
+        val dst = if (toDock) dock else home
+        val idx = toIndex.coerceIn(0, dst.size)
+        if (src !== dst && idx < dst.size) {
+            // Swap with the app already in that slot so nothing gets lost.
+            val displaced = dst.removeAt(idx)
+            dst.add(idx, entry.key)
+            src.add(from.coerceIn(0, src.size), displaced)
+        } else {
+            dst.add(idx, entry.key)
+        }
+        if (dock.size > HomeLayout.DOCK_SLOTS) {
+            val overflow = dock.drop(HomeLayout.DOCK_SLOTS)
+            dock = dock.take(HomeLayout.DOCK_SLOTS).toMutableList()
+            home.addAll(overflow)
+        }
+        if (home.size > HomeLayout.MAX_HOME) {
+            home = home.take(HomeLayout.MAX_HOME).toMutableList()
+            Toast.makeText(this, R.string.toast_home_full, Toast.LENGTH_SHORT).show()
+        }
+        val seen = HashSet<String>()
+        dock = dock.filter { seen.add(it) }.toMutableList()
+        home = home.filter { seen.add(it) }.toMutableList()
+        prefs.setLayout(dock, home)
+        refreshHomeData()
+        repo.loadIcons(dock + home)
     }
 
     private fun removeFromDock(entry: AppEntry) {

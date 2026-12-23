@@ -51,7 +51,7 @@ class BloomView @JvmOverloads constructor(
 
     var listener: Listener? = null
 
-    private enum class Phase { IDLE, EXPANDING, HOLDING, FADING }
+    private enum class Phase { IDLE, EXPANDING, HOLDING, FADING, CLOSING }
 
     private var phase = Phase.IDLE
     private val choreographer = Choreographer.getInstance()
@@ -64,6 +64,11 @@ class BloomView @JvmOverloads constructor(
     private var fadeAlpha = 1f
     private var fadeDurationMs = 200f
     private var onFadeEnd: (() -> Unit)? = null
+
+    // Reverse bloom (used when Home is pressed while the opening animation runs).
+    private var closeStartNanos = 0L
+    private var closeDurationMs = 170f
+    private var closeFromP = 0f
 
     // Timeline (already multiplied by speed + system animator scale).
     private var liftMs = 90f
@@ -195,12 +200,33 @@ class BloomView @JvmOverloads constructor(
         invalidate()
     }
 
+    /**
+     * Plays the bloom backwards towards the icon and fades it. Used when Home is
+     * pressed before the opening animation has finished, so an aborted launch
+     * closes smoothly instead of hanging or finishing behind the app.
+     */
+    fun closeOut(baseDurationMs: Float = 170f, onEnd: (() -> Unit)? = null) {
+        if (phase == Phase.IDLE) {
+            onEnd?.invoke()
+            return
+        }
+        if (phase == Phase.CLOSING) return
+        triggered = true // never start the target app from a closing bloom
+        closeFromP = bloomEase
+        closeStartNanos = System.nanoTime()
+        closeDurationMs = (baseDurationMs * animatorScale).coerceAtLeast(1f)
+        onFadeEnd = onEnd
+        phase = Phase.CLOSING
+        ensureLoop()
+    }
+
     /** Fades whatever is on screen and calls [onEnd] once completely transparent. */
     fun fadeOut(baseDurationMs: Float = 200f, onEnd: (() -> Unit)? = null) {
         if (phase == Phase.IDLE) {
             onEnd?.invoke()
             return
         }
+        if (phase == Phase.CLOSING) return
         if (phase == Phase.FADING) {
             if (onEnd != null) {
                 val previous = onFadeEnd
@@ -272,6 +298,25 @@ class BloomView @JvmOverloads constructor(
                 fadeAlpha = 1f - easeOutCubic(t)
                 if (t >= 1f) {
                     phase = Phase.IDLE
+                    fadeAlpha = 0f
+                    invalidate()
+                    val end = onFadeEnd
+                    onFadeEnd = null
+                    end?.invoke()
+                    return
+                }
+                ensureLoop()
+                invalidate()
+            }
+            Phase.CLOSING -> {
+                val t = ((frameTimeNanos - closeStartNanos) / 1_000_000.0 / closeDurationMs).toFloat().coerceIn(0f, 1f)
+                val e = easeInCubic(t)
+                bloomEase = closeFromP * (1f - e)
+                fadeAlpha = 1f - smoothStep(0.45f, 1f, t)
+                if (t >= 1f) {
+                    phase = Phase.IDLE
+                    expanded = false
+                    bloomEase = 0f
                     fadeAlpha = 0f
                     invalidate()
                     val end = onFadeEnd
@@ -371,7 +416,7 @@ class BloomView @JvmOverloads constructor(
             canvas.drawRect(0f, 0f, wf, hf, scrimPaint)
         }
 
-        val liftT = (elapsedMs / liftMs).coerceIn(0f, 1f)
+        val liftT = if (phase == Phase.CLOSING) 1f else (elapsedMs / liftMs).coerceIn(0f, 1f)
         val lift = 1f + 0.16f * easeOutBack(liftT) + 0.10f * p
         val driftY = -iconSide * 0.045f * easeOutCubic(liftT)
 
@@ -430,25 +475,25 @@ class BloomView @JvmOverloads constructor(
             }
         }
 
-        // 4. The original icon lifts, grows and hands over to the sheet.
-        val iconAlpha = (1f - smoothStep(0.04f, 0.40f, p)) * alpha
+        // 4. The app's logo rides inside the sheet: it lifts with the icon, glides to the
+        //    centre of the bloom and only fades at the very end, handing over to the
+        //    target app's own splash icon.
+        val iconAlpha = (1f - smoothStep(0.72f, 0.96f, p)) * alpha
         val bmp = icon
         if (bmp != null && iconAlpha > 0.01f) {
-            val half = iconSide * lift * 0.5f
-            // Soft contact shadow underneath so the icon feels raised off the home screen.
+            val hero = smoothStep(0.06f, 0.90f, p)
+            val cx = lerp(originCenterX, wf * 0.5f, hero)
+            val cy = lerp(originCenterY + driftY, hf * 0.5f, hero)
+            val half = iconSide * lift * 0.5f * (1f + 0.18f * p)
+            // Soft contact shadow underneath so the logo feels raised off the sheet.
             canvas.drawOval(
-                originCenterX - half * 1.02f,
-                originCenterY + driftY - half * 0.86f,
-                originCenterX + half * 1.02f,
-                originCenterY + driftY + half * 1.16f,
+                cx - half * 1.02f,
+                cy - half * 0.86f,
+                cx + half * 1.02f,
+                cy + half * 1.16f,
                 shadowPaint.apply { this.alpha = (iconAlpha * 255f).toInt().coerceIn(0, 255) },
             )
-            iconDst.set(
-                originCenterX - half,
-                originCenterY + driftY - half,
-                originCenterX + half,
-                originCenterY + driftY + half,
-            )
+            iconDst.set(cx - half, cy - half, cx + half, cy + half)
             iconPaint.alpha = (iconAlpha * 255f).toInt().coerceIn(0, 255)
             canvas.drawBitmap(bmp, null, iconDst, iconPaint)
         }
@@ -473,6 +518,11 @@ class BloomView @JvmOverloads constructor(
     }
 
     private fun frac(x: Float): Float = x - kotlin.math.floor(x)
+
+    private fun easeInCubic(t: Float): Float {
+        val x = t.coerceIn(0f, 1f)
+        return x * x * x
+    }
 
     /** Gentle overshoot for the lift; settles exactly at 1. */
     private fun easeOutBack(t: Float): Float {

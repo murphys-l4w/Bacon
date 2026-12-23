@@ -42,6 +42,7 @@ class HomeView @JvmOverloads constructor(
         fun onLaunchApp(entry: AppEntry, iconRect: RectF)
         fun onLongPressIcon(entry: AppEntry, inDock: Boolean, anchor: RectF)
         fun onLongPressEmpty(x: Float, y: Float)
+        fun onReorder(entry: AppEntry, fromDock: Boolean, toDock: Boolean, toIndex: Int)
         fun onDrawerDrag(progress: Float)
         fun onDrawerRelease(velocityY: Float)
         fun onPageScrolled(fraction: Float, pages: Int)
@@ -114,6 +115,7 @@ class HomeView @JvmOverloads constructor(
     private val rectF = RectF()
     private val outerRectF = RectF()
     private val pillRect = RectF()
+    private val dropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
     private val timeFormat = SimpleDateFormat("H:mm", Locale.getDefault())
     private val dateFormat = SimpleDateFormat("EEE, d MMMM", Locale.getDefault())
@@ -431,6 +433,7 @@ class HomeView @JvmOverloads constructor(
         }
         drawDock(canvas)
         drawPageIndicator(canvas)
+        drawDragOverlay(canvas)
         if (loading && allEntries.isEmpty()) {
             loadingPaint.color = if (lightWallpaper) 0xB3101B26.toInt() else 0xB3FFFFFF.toInt()
             val cx = w / 2f
@@ -458,6 +461,7 @@ class HomeView @JvmOverloads constructor(
         val d = resources.displayMetrics.density
         for (index in apps.indices) {
             val entry = apps[index]
+            if (dragActive && entry.key == dragEntryKey) continue
             val col = index % 4
             val row = index / 4
             if (row >= 4) break
@@ -506,6 +510,7 @@ class HomeView @JvmOverloads constructor(
         val margin = (outerSide - dockIconSize) / 2f
         for (i in dockApps.indices) {
             val entry = dockApps[i]
+            if (dragActive && entry.key == dragEntryKey) continue
             val ccx = dockSlotCenterX(i)
             val ccy = (dockTop + dockBottom) / 2f
             val scale = if (entry.key == pressedKey) pressSpring.value else 1f
@@ -560,18 +565,31 @@ class HomeView @JvmOverloads constructor(
     private var drawerProgress = 0f
     private var velocityTracker: VelocityTracker? = null
 
+    // Long-press-to-drag editing: move = rearrange, release without moving = menu.
+    private var dragArmed = false
+    private var dragActive = false
+    private var dragEntryKey: String? = null
+    private var dragFromDock = false
+    private var dragX = 0f
+    private var dragY = 0f
+    private var dropDock = false
+    private var dropIndex = -1
+
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val longPressRunnable = Runnable {
         if (mode == MODE_PRESS && pressedEntry != null && !longPressFired) {
             longPressFired = true
-            val entry = pressedEntry!!
-            val anchor = iconAnchorRect(entry)
+            // Arm a drag; if the finger never moves the menu opens on release instead.
+            dragArmed = true
+            dragEntryKey = pressedEntry?.key
+            dragFromDock = pressedInDock
+            dragX = downX
+            dragY = downY
             pressedKey = null
             pressSpring.target = 1f
             ensureFrameLoop()
             invalidate()
             listener?.onHaptic(Motion.HAPTIC_LONG)
-            listener?.onLongPressIcon(entry, pressedInDock, anchor)
         } else if (mode == MODE_EMPTY && !longPressFired) {
             longPressFired = true
             listener?.onHaptic(Motion.HAPTIC_LONG)
@@ -645,7 +663,24 @@ class HomeView @JvmOverloads constructor(
                 val y = event.y
                 when (mode) {
                     MODE_PRESS, MODE_EMPTY -> {
-                        if (longPressFired) return true
+                        if (longPressFired) {
+                            if (dragArmed) {
+                                if (!dragActive &&
+                                    hypot((x - downX).toDouble(), (y - downY).toDouble()) > touchSlop * 0.6
+                                ) {
+                                    dragActive = true
+                                    pressedKey = null
+                                    ensureFrameLoop()
+                                }
+                                if (dragActive) {
+                                    dragX = x
+                                    dragY = y
+                                    computeDropTarget(x, y)
+                                    invalidate()
+                                }
+                            }
+                            return true
+                        }
                         val dx = x - downX
                         val dy = y - downY
                         if (hypot(dx.toDouble(), dy.toDouble()) > touchSlop) {
@@ -683,18 +718,36 @@ class HomeView @JvmOverloads constructor(
                 when (mode) {
                     MODE_PRESS -> {
                         val entry = pressedEntry
-                        if (!longPressFired && entry != null) {
-                            // Use the crisp icon bounds, not the popup anchor.
-                            val launchRect = exactIconRect(entry)
-                            pressedKey = null
-                            pressSpring.target = 1f
-                            ensureFrameLoop()
-                            listener?.onHaptic(Motion.HAPTIC_KEY)
-                            listener?.onLaunchApp(entry, launchRect)
-                        } else {
-                            pressedKey = null
-                            pressSpring.target = 1f
-                            ensureFrameLoop()
+                        when {
+                            dragActive && entry != null -> {
+                                val toDock = dropDock
+                                val toIndex = dropIndex.coerceAtLeast(0)
+                                val fromDock = dragFromDock
+                                clearDrag()
+                                listener?.onHaptic(Motion.HAPTIC_TICK)
+                                listener?.onReorder(entry, fromDock, toDock, toIndex)
+                            }
+                            dragArmed && entry != null -> {
+                                val inDock = dragFromDock
+                                val anchor = iconAnchorRect(entry)
+                                clearDrag()
+                                listener?.onLongPressIcon(entry, inDock, anchor)
+                            }
+                            !longPressFired && entry != null -> {
+                                // Use the crisp icon bounds, not the popup anchor.
+                                val launchRect = exactIconRect(entry)
+                                pressedKey = null
+                                pressSpring.target = 1f
+                                ensureFrameLoop()
+                                listener?.onHaptic(Motion.HAPTIC_KEY)
+                                listener?.onLaunchApp(entry, launchRect)
+                            }
+                            else -> {
+                                clearDrag()
+                                pressedKey = null
+                                pressSpring.target = 1f
+                                ensureFrameLoop()
+                            }
                         }
                     }
                     MODE_PAGES -> {
@@ -716,6 +769,7 @@ class HomeView @JvmOverloads constructor(
                 } else if (mode == MODE_DRAWER) {
                     listener?.onDrawerRelease(0f)
                 }
+                clearDrag()
                 finishGesture()
                 return true
             }
@@ -732,6 +786,7 @@ class HomeView @JvmOverloads constructor(
 
     private fun finishGesture() {
         removeLongPress()
+        clearDrag()
         pressedKey = null
         pressedEntry = null
         pressedSlot = -1
@@ -747,6 +802,71 @@ class HomeView @JvmOverloads constructor(
 
     private fun removeLongPress() {
         removeCallbacks(longPressRunnable)
+    }
+
+    private fun clearDrag() {
+        dragArmed = false
+        dragActive = false
+        dragEntryKey = null
+        dragFromDock = false
+        dropDock = false
+        dropIndex = -1
+    }
+
+    /** Maps the finger position to an insertion slot in the dock or on the current page. */
+    private fun computeDropTarget(x: Float, y: Float) {
+        if (y >= dockTop - 10f) {
+            dropDock = true
+            val sw = dockSlotWidth().coerceAtLeast(1f)
+            val raw = (x - dockLeft - dockPadH) / sw - dockStartSlot()
+            dropIndex = raw.roundToInt().coerceIn(0, dockApps.size)
+        } else {
+            dropDock = false
+            val page = currentPageIndex()
+            val count = pages.getOrNull(page)?.size ?: 0
+            val col = ((x - gridLeft) / cellW).toInt().coerceIn(0, 3)
+            val row = ((y - gridTop) / cellH).toInt().coerceIn(0, 3)
+            dropIndex = (row * 4 + col).coerceIn(0, count)
+        }
+    }
+
+    private fun drawDragOverlay(canvas: Canvas) {
+        if (!dragActive) return
+        val key = dragEntryKey ?: return
+        val entry = entriesByKey[key] ?: return
+        val icons = iconCache ?: return
+
+        // Soft highlight on the slot the icon will land in.
+        dropPaint.style = Paint.Style.FILL
+        dropPaint.color = 0x2E4C8DFF
+        if (dropDock) {
+            val sw = dockSlotWidth()
+            val slot = (dropIndex.coerceIn(0, (dockApps.size - 1).coerceAtLeast(0)) + dockStartSlot()).coerceIn(0f, 4f)
+            val cx = dockLeft + dockPadH + (slot + 0.5f) * sw
+            val cy = (dockTop + dockBottom) / 2f
+            canvas.drawCircle(cx, cy, dockIconSize * 0.72f, dropPaint)
+        } else {
+            val page = pages.getOrNull(currentPageIndex())
+            val count = page?.size ?: 0
+            if (count > 0) {
+                val idx = dropIndex.coerceIn(0, count - 1)
+                iconRectInCell(idx % 4, idx / 4, rectF)
+                canvas.drawCircle(rectF.centerX(), rectF.centerY(), iconSize * 0.78f, dropPaint)
+            }
+        }
+
+        // The lifted icon follows the finger.
+        val icon = icons.iconFor(entry)
+        val size = iconSize * 1.04f
+        val outer = size / IconArt.ICON_IN_SHADOW_FRACTION
+        val margin = (outer - size) / 2f
+        outerRectF.set(
+            dragX - size / 2f - margin,
+            dragY - size / 2f - margin,
+            dragX + size / 2f + margin,
+            dragY + size / 2f + margin,
+        )
+        canvas.drawBitmap(icon.withShadow, null, outerRectF, iconPaint)
     }
 
     private data class Hit(val entry: AppEntry, val inDock: Boolean, val slot: Int)
