@@ -47,8 +47,8 @@ Read the full story, including what we learned from Void Launcher, in [docs/RESE
 
 ## Features
 
-- **Home screen**: One UI-style large clock and date, 4×4 grid, up to 2 pages with a page indicator and velocity-aware spring paging, gentle wallpaper parallax, frosted floating dock with up to 5 icons, optional icon labels, light/dark text that follows the wallpaper.
-- **App drawer**: swipe up from anywhere on Home; frosted glass sheet over a pre-blurred copy of your wallpaper, 4-column grid of all apps, search field with instant filtering (and web search when no app matches), long-press for App info / pin / unpin.
+- **Home screen**: One UI 9-style glass widget cards at the top - a date/time card and a live month calendar with today highlighted - a 4×4 grid, up to 2 pages with a page indicator and velocity-aware spring paging, gentle wallpaper parallax, a search pill that opens the drawer with the keyboard ready, a frosted floating dock with up to 5 icons, optional icon labels, light/dark text that follows the wallpaper.
+- **App drawer**: swipe up from anywhere on Home; frosted glass sheet over a pre-blurred copy of your wallpaper, 4-column grid of all apps, and - like One UI 9 - the search pill sits at the bottom above the navigation bar, with instant filtering (and web search when no app matches), long-press for App info / pin / unpin.
 - **Default layout**: dock (Phone, Messages, Browser, Camera, Gallery) and one Home page filled with Samsung apps first (when present), then Google apps, then the rest alphabetically. Bacon never pins itself.
 - **Pin / unpin**: long-press any app in the drawer to add it to Home; long-press a Home or dock icon to remove it or open App info; long-press empty Home space for Wallpaper & style, Launcher settings, or Reset Home layout.
 - **Arrange by dragging**: long-press a Home or dock icon and drag it to reorder it on its page, move it between the Home grid and the dock, or swap it with another app. Releasing without moving opens the same long-press menu as before.
@@ -65,9 +65,9 @@ Read the full story, including what we learned from Void Launcher, in [docs/RESE
 
 ## Install on your Galaxy A54 5G
 
-The built, signed APK is at [`dist/Bacon-1.0.2-release.apk`](dist/Bacon-1.0.2-release.apk) (1.17 MB).
+The built, signed APK is at [`dist/Bacon-1.5-release.apk`](dist/Bacon-1.5-release.apk) (1.17 MB).
 
-1. Copy `Bacon-1.0.2-release.apk` to the phone (USB, Quick Share, Drive, etc.).
+1. Copy `Bacon-1.5-release.apk` to the phone (USB, Quick Share, Drive, etc.).
 2. Open it in **My Files** and allow "Install unknown apps" for My Files if One UI asks. Play Protect may show a warning because this is a self-signed build installed outside the Play Store; choose **Install anyway**.
 3. Open **Bacon** from the app list. On the welcome sheet tap **Set Bacon as Home**, pick **Bacon**, then **Set as default**.
    - If you tapped **Not now**: **Settings → Apps → Choose default apps → Home app → Bacon**.
@@ -98,6 +98,7 @@ Bacon is a normal third-party launcher. It cannot take over Samsung's privileged
 | Swipe up on Home | Open the app drawer (interactive drag, release to snap) |
 | Swipe left / right on Home | Move between Home pages (when you have more than 16 apps pinned) |
 | Swipe down in the drawer (at the top) or press Back | Close the drawer |
+| Tap the search pill on Home | Opens the drawer with the search field focused and the keyboard up |
 | Tap the search field in the drawer | Filter apps as you type; press the keyboard's search key when no app matches to web-search the query |
 | Long-press a Home/dock icon | App info · Remove from Home · Remove from dock |
 | Long-press then drag a Home/dock icon | Reorder it, move it between Home and the dock, or swap two apps |
@@ -169,7 +170,7 @@ app/src/main/java/com/bacon/launcher/
 docs/
 ├── RESEARCH.md              Void Launcher research, platform limits, performance notes
 └── screenshots/             Screenshots used in this README
-dist/Bacon-1.0.2-release.apk Signed, minified release APK
+dist/Bacon-1.5-release.apk Signed, minified release APK
 tools/                       Wallpaper generator + icon SVG
 keystore/, keystore.properties   Local signing key + passwords (git-ignored, not in the repo)
 ```

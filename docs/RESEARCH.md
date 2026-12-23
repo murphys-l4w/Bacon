@@ -102,6 +102,7 @@ Void's signature is real-time Liquid Glass. Bacon replaces runtime blur with **p
 
 - **Icons**: each icon is rendered once on a background thread into a 176 px bitmap: the raw icon is clipped by a superellipse squircle (exponent n = 4.6) with a soft shadow baked into a 220 px shadow-baked layer. Results are cached in an `LruCache` keyed by component; vector drawables and adaptive icons are rasterised at the right size. No `RenderEffect`, `BlurMaskFilter` or shader is used per frame. Missing icons get a letter placeholder that is replaced when the real icon arrives.
 - **Drawer frost**: when a wallpaper loads, a downscaled copy is blurred once off the main thread and cached; `DrawerRootView.onDraw` simply centre-crops and draws that bitmap with a scrim tinted from the wallpaper's average colour and luminance. Opening the drawer is therefore a bitmap draw plus alpha/translation of the content, not a blur of the live screen.
+- **One UI 9 layout cues**: the Home widgets (date/time card, month calendar) are Canvas-drawn translucent cards, the calendar is rebuilt once a minute rather than per frame, and the drawer search pill lives at the bottom of the sheet like the current One UI app drawer.
 - **Drawer colours** (pill, text, scrim) switch on the wallpaper's `isLight`; Home's clock/label colours do the same.
 - **Wallpapers** are static WebP files (5 bundled, ~0.8 MB total). Choosing a gallery image copies and downsamples it into `filesDir/custom_wallpaper.jpg`.
 

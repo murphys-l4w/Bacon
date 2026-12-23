@@ -278,6 +278,11 @@ class HomeActivity : Activity() {
                 reorder(entry, fromDock, toDock, toIndex)
             }
 
+            override fun onSearchRequested() {
+                drawer.open()
+                drawer.postDelayed({ drawer.focusSearch() }, 220L)
+            }
+
             override fun onDrawerDrag(progress: Float) {
                 drawer.dragTo(progress)
             }

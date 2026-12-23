@@ -16,7 +16,9 @@ import android.view.ViewConfiguration
 import com.bacon.launcher.model.AppEntry
 import com.bacon.launcher.model.HomeLayout
 import com.bacon.launcher.model.IconCache
+import java.text.DateFormatSymbols
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
@@ -43,6 +45,7 @@ class HomeView @JvmOverloads constructor(
         fun onLongPressIcon(entry: AppEntry, inDock: Boolean, anchor: RectF)
         fun onLongPressEmpty(x: Float, y: Float)
         fun onReorder(entry: AppEntry, fromDock: Boolean, toDock: Boolean, toIndex: Int)
+        fun onSearchRequested()
         fun onDrawerDrag(progress: Float)
         fun onDrawerRelease(velocityY: Float)
         fun onPageScrolled(fraction: Float, pages: Int)
@@ -71,8 +74,11 @@ class HomeView @JvmOverloads constructor(
     private var insetBottom = 0
 
     // Density-derived metrics.
-    private var clockLeft = 0f
-    private var clockTop = 0f
+    private var widgetTop = 0f
+    private var widgetHeight = 0f
+    private var widgetRadius = 0f
+    private var widgetLeft = 0f
+    private var widgetRight = 0f
     private var gridLeft = 0f
     private var gridTop = 0f
     private var cellW = 1f
@@ -104,6 +110,22 @@ class HomeView @JvmOverloads constructor(
         textAlign = Paint.Align.CENTER
     }
     private val iconPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val cardFillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val cardStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val cardShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val calTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = context.sansMedium()
+        textAlign = Paint.Align.LEFT
+    }
+    private val calWeekPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = context.sansMedium()
+        textAlign = Paint.Align.CENTER
+    }
+    private val calNumPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = context.sans()
+        textAlign = Paint.Align.CENTER
+    }
+    private val calTodayPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dockFillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dockShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dockStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -115,12 +137,31 @@ class HomeView @JvmOverloads constructor(
     private val rectF = RectF()
     private val outerRectF = RectF()
     private val pillRect = RectF()
+    private val cardRectF = RectF()
     private val dropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val searchRect = RectF()
+    private val searchGlyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val searchTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = context.sansMedium()
+        textAlign = Paint.Align.LEFT
+    }
 
     private val timeFormat = SimpleDateFormat("H:mm", Locale.getDefault())
     private val dateFormat = SimpleDateFormat("EEE, d MMMM", Locale.getDefault())
+    private val shortDateFormat = SimpleDateFormat("EEE, d MMM", Locale.getDefault())
     private var timeText: String = ""
     private var dateText: String = ""
+    private var shortDateText: String = ""
+
+    // Mini month calendar, rebuilt once per minute (never inside onDraw).
+    private val calCells = IntArray(42)
+    private val calWeekLetters = CharArray(7)
+    private var calMonthLabel = ""
+    private var calTodaySlot = -1
+    private var calRows = 5
 
     private val labelCache = HashMap<String, CharSequence>()
 
@@ -184,7 +225,37 @@ class HomeView @JvmOverloads constructor(
         val now = Date()
         timeText = timeFormat.format(now)
         dateText = dateFormat.format(now)
+        shortDateText = shortDateFormat.format(now).uppercase(Locale.getDefault())
+        buildCalendar()
         invalidate()
+    }
+
+    /** Fills the mini-calendar cells for the current month. Runs once a minute. */
+    private fun buildCalendar() {
+        val cal = Calendar.getInstance()
+        val year = cal.get(Calendar.YEAR)
+        val month = cal.get(Calendar.MONTH)
+        val today = cal.get(Calendar.DAY_OF_MONTH)
+        val firstDow = cal.firstDayOfWeek
+        val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val probe = Calendar.getInstance().apply {
+            clear()
+            set(year, month, 1)
+        }
+        val leading = ((probe.get(Calendar.DAY_OF_WEEK) - firstDow) + 7) % 7
+        val rows = ((leading + daysInMonth + 6) / 7).coerceIn(4, 6)
+        calRows = rows
+        calCells.fill(0)
+        for (day in 1..daysInMonth) {
+            calCells[leading + day - 1] = day
+        }
+        calTodaySlot = if (today == cal[Calendar.DAY_OF_MONTH]) leading + today - 1 else -1
+        calMonthLabel = SimpleDateFormat("MMM", Locale.getDefault()).format(probe.time).uppercase(Locale.getDefault())
+        val symbols = DateFormatSymbols.getInstance(Locale.getDefault())
+        for (i in 0 until 7) {
+            val dow = ((firstDow - 1 + i) % 7) + 1
+            calWeekLetters[i] = symbols.shortWeekdays[dow].firstOrNull()?.uppercaseChar() ?: ' '
+        }
     }
 
     fun setLoading(isLoading: Boolean) {
@@ -298,39 +369,50 @@ class HomeView @JvmOverloads constructor(
     private fun applyMetrics() {
         val d = resources.displayMetrics.density
         val scaled = resources.displayMetrics.scaledDensity
-        timePaint.textSize = 54f * scaled
-        datePaint.textSize = 13.5f * scaled
+        timePaint.textSize = 40f * scaled
+        datePaint.textSize = 12.5f * scaled
         labelPaint.textSize = 11.5f * scaled
         loadingPaint.textSize = 14f * scaled
+        calTitlePaint.textSize = 11f * scaled
+        calWeekPaint.textSize = 8.5f * scaled
+        calNumPaint.textSize = 9.5f * scaled
+        searchTextPaint.textSize = 14f * scaled
 
         iconSize = 56f * d
         dockIconSize = 52f * d
         labelGap = 5f * d
         dockH = 72f * d
         dockPadH = 6f * d
-        clockLeft = insetLeft + 25f * d
-        clockTop = insetTop + 26f * d
+
+        val sidePad = 16f * d
+        widgetLeft = insetLeft + sidePad
+        widgetRight = width.toFloat() - insetRight - sidePad
+        widgetTop = insetTop + 14f * d
+        widgetHeight = 112f * d
+        widgetRadius = 26f * d
 
         val gridSidePad = 8f * d
         gridLeft = insetLeft + gridSidePad
         val right = width.toFloat() - insetRight - gridSidePad
         cellW = ((right - gridLeft) / 4f).coerceAtLeast(1f)
 
-        val tfm = timePaint.fontMetrics
-        val dfm = datePaint.fontMetrics
         val lfm = labelPaint.fontMetrics
         labelHeight = (-lfm.ascent + lfm.descent).coerceAtLeast(1f)
         contentHeight = iconSize + if (labelsEnabled) labelGap + labelHeight else 0f
-        gridTop = clockTop + (-tfm.ascent + tfm.descent) + 4f * d + (-dfm.ascent + dfm.descent) + 20f * d
+        gridTop = widgetTop + widgetHeight + 22f * d
 
         val dockSide = 14f * d
         dockLeft = insetLeft + dockSide
         dockRight = (width.toFloat() - insetRight - dockSide).coerceAtLeast(dockLeft + 1f)
         dockBottom = height.toFloat() - insetBottom - 12f * d
         dockTop = dockBottom - dockH
-        val gridBottom = dockTop - 24f * d
-        cellH = ((gridBottom - gridTop) / 4f).coerceAtLeast(1f)
         indicatorY = dockTop - 15f * d
+        // Search pill between the grid and the page indicator, like One UI Home.
+        val pillH = 46f * d
+        val pillTop = indicatorY - 14f * d - pillH
+        searchRect.set(insetLeft + 18f * d, pillTop, width.toFloat() - insetRight - 18f * d, pillTop + pillH)
+        val gridBottom = pillTop - 14f * d
+        cellH = ((gridBottom - gridTop) / 4f).coerceAtLeast(1f)
         labelCache.clear()
     }
 
@@ -425,13 +507,14 @@ class HomeView @JvmOverloads constructor(
             if (i == 0) {
                 canvas.save()
                 canvas.translate(-offset * 0.10f, 0f)
-                drawClock(canvas)
+                drawWidgets(canvas)
                 canvas.restore()
             }
             drawPageIcons(canvas, pages[i])
             canvas.restore()
         }
         drawDock(canvas)
+        drawSearchPill(canvas)
         drawPageIndicator(canvas)
         drawDragOverlay(canvas)
         if (loading && allEntries.isEmpty()) {
@@ -442,14 +525,83 @@ class HomeView @JvmOverloads constructor(
         }
     }
 
-    private fun drawClock(canvas: Canvas) {
-        val color = if (lightWallpaper) 0xFF0E1924.toInt() else 0xFFF7F9FC.toInt()
-        timePaint.color = color
-        datePaint.color = if (lightWallpaper) 0xCC0E1924.toInt() else 0xD9F7F9FC.toInt()
+    private fun drawWidgets(canvas: Canvas) {
+        val d = resources.displayMetrics.density
+        val gap = 10f * d
+        val half = (widgetRight - widgetLeft - gap) / 2f
+        cardRectF.set(widgetLeft, widgetTop, widgetLeft + half, widgetTop + widgetHeight)
+        drawGlassCard(canvas, cardRectF, d)
+        drawTimeCard(canvas, cardRectF, d)
+        cardRectF.set(widgetLeft + half + gap, widgetTop, widgetRight, widgetTop + widgetHeight)
+        drawGlassCard(canvas, cardRectF, d)
+        drawCalendarCard(canvas, cardRectF, d)
+    }
+
+    /** Translucent One UI style card: soft shadow, frosted fill, hairline highlight. */
+    private fun drawGlassCard(canvas: Canvas, r: RectF, d: Float) {
+        canvas.save()
+        canvas.translate(0f, 4f * d)
+        cardShadowPaint.color = if (lightWallpaper) 0x180A1420 else 0x42000000
+        canvas.drawRoundRect(r, widgetRadius, widgetRadius, cardShadowPaint)
+        canvas.restore()
+        cardFillPaint.color = 0x70FFFFFF
+        canvas.drawRoundRect(r, widgetRadius, widgetRadius, cardFillPaint)
+        cardStrokePaint.strokeWidth = 1f * d
+        cardStrokePaint.color = 0x9AFFFFFF.toInt()
+        canvas.drawRoundRect(r, widgetRadius, widgetRadius, cardStrokePaint)
+    }
+
+    private fun drawTimeCard(canvas: Canvas, r: RectF, d: Float) {
+        val pad = 16f * d
+        datePaint.color = 0xA6111A24.toInt()
+        canvas.drawText(shortDateText, r.left + pad, r.top + pad - datePaint.fontMetrics.ascent, datePaint)
+        timePaint.color = 0xE6111A24.toInt()
         val tfm = timePaint.fontMetrics
-        canvas.drawText(timeText, clockLeft, clockTop - tfm.ascent, timePaint)
-        val dateBaseline = clockTop + (-tfm.ascent + tfm.descent) + 4f * resources.displayMetrics.density - datePaint.fontMetrics.ascent
-        canvas.drawText(dateText, clockLeft + 2f * resources.displayMetrics.density, dateBaseline, datePaint)
+        canvas.drawText(timeText, r.left + pad, r.bottom - pad - tfm.descent, timePaint)
+    }
+
+    private fun drawCalendarCard(canvas: Canvas, r: RectF, d: Float) {
+        val pad = 12f * d
+        calTitlePaint.color = 0xE6111A24.toInt()
+        val titleFm = calTitlePaint.fontMetrics
+        canvas.drawText(calMonthLabel, r.left + pad, r.top + pad - titleFm.ascent, calTitlePaint)
+
+        val colW = (r.width() - pad * 2f) / 7f
+        val weekTop = r.top + pad + (-titleFm.ascent + titleFm.descent) + 4f * d
+        val weekFm = calWeekPaint.fontMetrics
+        calWeekPaint.color = 0x8A111A24.toInt()
+        for (i in 0 until 7) {
+            canvas.drawText(
+                calWeekLetters[i].toString(),
+                r.left + pad + colW * (i + 0.5f),
+                weekTop - weekFm.ascent,
+                calWeekPaint,
+            )
+        }
+        val gridTopY = weekTop + (-weekFm.ascent + weekFm.descent) + 2f * d
+        val rowH = ((r.bottom - pad - gridTopY) / calRows).coerceAtLeast(1f)
+        for (i in 0 until calRows * 7) {
+            val day = calCells[i]
+            if (day == 0) continue
+            val cx = r.left + pad + colW * (i % 7 + 0.5f)
+            val cy = gridTopY + rowH * (i / 7 + 0.5f)
+            val isToday = i == calTodaySlot
+            if (isToday) {
+                calTodayPaint.color = 0xFF4C8DFF.toInt()
+                val textW = calNumPaint.measureText(day.toString())
+                val hh = rowH * 0.78f
+                val ww = max(textW + 6f * d, hh)
+                rectF.set(cx - ww / 2f, cy - hh / 2f, cx + ww / 2f, cy + hh / 2f)
+                canvas.drawRoundRect(rectF, hh / 2f, hh / 2f, calTodayPaint)
+            }
+            calNumPaint.color = if (isToday) 0xFFFFFFFF.toInt() else 0xC7111A24.toInt()
+            canvas.drawText(
+                day.toString(),
+                cx,
+                cy - (calNumPaint.descent() + calNumPaint.ascent()) / 2f,
+                calNumPaint,
+            )
+        }
     }
 
     private fun drawPageIcons(canvas: Canvas, apps: List<AppEntry>) {
@@ -524,6 +676,38 @@ class HomeView @JvmOverloads constructor(
             canvas.drawBitmap(icons.iconFor(entry).withShadow, null, outerRectF, iconPaint)
             if (scaled) canvas.restore()
         }
+    }
+
+    private fun drawSearchPill(canvas: Canvas) {
+        val d = resources.displayMetrics.density
+        val radius = searchRect.height() / 2f
+        canvas.save()
+        canvas.translate(0f, 3f * d)
+        cardShadowPaint.color = if (lightWallpaper) 0x140A1420 else 0x38000000
+        canvas.drawRoundRect(searchRect, radius, radius, cardShadowPaint)
+        canvas.restore()
+        cardFillPaint.color = 0x66FFFFFF
+        canvas.drawRoundRect(searchRect, radius, radius, cardFillPaint)
+        cardStrokePaint.strokeWidth = 1f * d
+        cardStrokePaint.color = 0x80FFFFFF.toInt()
+        canvas.drawRoundRect(searchRect, radius, radius, cardStrokePaint)
+
+        val cx = searchRect.left + 23f * d
+        val cy = searchRect.centerY()
+        val r = 6f * d
+        searchGlyphPaint.strokeWidth = 1.8f * d
+        searchGlyphPaint.color = 0x99111A24.toInt()
+        canvas.drawCircle(cx, cy, r, searchGlyphPaint)
+        canvas.drawLine(cx + r * 0.70f, cy + r * 0.70f, cx + r * 1.55f, cy + r * 1.55f, searchGlyphPaint)
+
+        searchTextPaint.color = 0x99111A24.toInt()
+        val baseline = cy - (searchTextPaint.descent() + searchTextPaint.ascent()) / 2f
+        canvas.drawText(
+            context.getString(com.bacon.launcher.R.string.drawer_search_hint),
+            cx + 17f * d,
+            baseline,
+            searchTextPaint,
+        )
     }
 
     private fun drawPageIndicator(canvas: Canvas) {
@@ -649,6 +833,10 @@ class HomeView @JvmOverloads constructor(
                     pressSpring.target = 0.88f
                     ensureFrameLoop()
                     postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout().toLong())
+                } else if (searchRect.contains(event.x, event.y)) {
+                    mode = MODE_SEARCH
+                    pressedEntry = null
+                    pressedKey = null
                 } else {
                     mode = MODE_EMPTY
                     pressedEntry = null
@@ -662,7 +850,7 @@ class HomeView @JvmOverloads constructor(
                 val x = event.x
                 val y = event.y
                 when (mode) {
-                    MODE_PRESS, MODE_EMPTY -> {
+                    MODE_PRESS, MODE_EMPTY, MODE_SEARCH -> {
                         if (longPressFired) {
                             if (dragArmed) {
                                 if (!dragActive &&
@@ -758,6 +946,7 @@ class HomeView @JvmOverloads constructor(
                         snapToPage(targetPage, offsetVelocity)
                     }
                     MODE_DRAWER -> listener?.onDrawerRelease(vy)
+                    MODE_SEARCH -> listener?.onSearchRequested()
                     else -> Unit
                 }
                 finishGesture()
@@ -952,5 +1141,6 @@ class HomeView @JvmOverloads constructor(
         const val MODE_PAGES = 3
         const val MODE_DRAWER = 4
         const val MODE_IGNORE = 5
+        const val MODE_SEARCH = 6
     }
 }

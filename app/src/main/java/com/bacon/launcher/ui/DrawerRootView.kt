@@ -54,7 +54,7 @@ class DrawerRootView(
 
     var listener: Listener? = null
 
-    private val header: LinearLayout
+    private val footer: LinearLayout
     private val searchPill: FrameLayout
     private val searchIcon: ImageView
     private val searchInput: EditText
@@ -113,10 +113,11 @@ class DrawerRootView(
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         }
 
-        header = LinearLayout(context).apply {
+        // One UI 9 style: the search field lives in a pill at the bottom of the drawer.
+        footer = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48))
+            layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(56))
         }
 
         searchPill = FrameLayout(context).apply {
@@ -170,9 +171,8 @@ class DrawerRootView(
             contentDescription = context.getString(R.string.menu_settings)
             setOnClickListener { listener?.onOpenSettings() }
         }
-        header.addView(searchPill)
-        header.addView(settingsButton)
-        content.addView(header)
+        footer.addView(searchPill)
+        footer.addView(settingsButton)
 
         adapter = AppsAdapter(icons, object : AppsAdapter.Listener {
             override fun onAppClick(entry: AppEntry, iconRectInWindow: RectF) {
@@ -189,7 +189,7 @@ class DrawerRootView(
             layoutManager = GridLayoutManager(context, 4)
             adapter = this@DrawerRootView.adapter
             clipToPadding = false
-            setPadding(0, dp(8), 0, dp(16))
+            setPadding(0, dp(8), 0, dp(8))
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             itemAnimator = null
             isVerticalScrollBarEnabled = false
@@ -206,6 +206,7 @@ class DrawerRootView(
             visibility = View.GONE
         }
         content.addView(emptyView)
+        content.addView(footer)
 
         addView(content)
 
@@ -256,9 +257,9 @@ class DrawerRootView(
 
     fun setInsets(left: Int, top: Int, right: Int, bottom: Int) {
         insetLeft = left; insetTop = top; insetRight = right; insetBottom = bottom
-        content.setPadding(left + dp(10), top + dp(10), right + dp(10), 0)
-        recycler.setPadding(0, dp(8), 0, bottom + dp(16))
-        emptyView.setPadding(dp(28), dp(28), dp(28), bottom + dp(80))
+        content.setPadding(left + dp(10), top + dp(10), right + dp(10), bottom + dp(10))
+        recycler.setPadding(0, dp(8), 0, dp(8))
+        emptyView.setPadding(dp(28), dp(28), dp(28), dp(24))
     }
 
     fun setApps(apps: List<AppEntry>) {
@@ -354,6 +355,13 @@ class DrawerRootView(
         animating = true
         lastFrameNanos = 0L
         ensureLoop()
+    }
+
+    /** Focuses the search field and shows the keyboard (used by the Home search pill). */
+    fun focusSearch() {
+        if (visibility != View.VISIBLE) return
+        searchInput.requestFocus()
+        showKeyboard()
     }
 
     fun close() {

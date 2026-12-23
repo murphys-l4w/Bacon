@@ -11,3 +11,6 @@ keystore/
 keystore.properties
 *.jks
 *.keystore
+
+# Local One UI 9 reference screenshots (kept out of the repo)
+oneui9_*.jpg
